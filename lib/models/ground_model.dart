@@ -12,6 +12,12 @@ class GroundModel {
   final String closes;
   final int slotLengthMinutes;
   final String? photoUrl;
+  final double rating;
+  final int reviewCount;
+  final double distanceKm;
+  final String phone;
+  final String? badgeTag; // e.g. "Top Rated", "Most Popular", "Best Value"
+  final String turfSurface; // e.g. "FIFA Grade Artificial Grass", "Monofilament Astroturf"
 
   const GroundModel({
     required this.id,
@@ -23,10 +29,16 @@ class GroundModel {
     required this.availableSlotsCount,
     required this.description,
     required this.features,
-    this.opens = '4 PM',
-    this.closes = '12 AM',
+    this.opens = '8 AM',
+    this.closes = '1 AM',
     this.slotLengthMinutes = 60,
     this.photoUrl,
+    this.rating = 4.7,
+    this.reviewCount = 95,
+    this.distanceKm = 2.4,
+    this.phone = '+8801700000000',
+    this.badgeTag,
+    this.turfSurface = 'FIFA 2-Star Astroturf',
   });
 
   GroundModel copyWith({
@@ -43,6 +55,12 @@ class GroundModel {
     String? closes,
     int? slotLengthMinutes,
     String? photoUrl,
+    double? rating,
+    int? reviewCount,
+    double? distanceKm,
+    String? phone,
+    String? badgeTag,
+    String? turfSurface,
   }) {
     return GroundModel(
       id: id ?? this.id,
@@ -58,6 +76,12 @@ class GroundModel {
       closes: closes ?? this.closes,
       slotLengthMinutes: slotLengthMinutes ?? this.slotLengthMinutes,
       photoUrl: photoUrl ?? this.photoUrl,
+      rating: rating ?? this.rating,
+      reviewCount: reviewCount ?? this.reviewCount,
+      distanceKm: distanceKm ?? this.distanceKm,
+      phone: phone ?? this.phone,
+      badgeTag: badgeTag ?? this.badgeTag,
+      turfSurface: turfSurface ?? this.turfSurface,
     );
   }
 }

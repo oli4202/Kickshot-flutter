@@ -44,3 +44,4 @@ class AppColors {
   static const Color turfLine = Colors.white;
   static const Color turfGlow = Color(0x33CEFF27);
 }
+

@@ -14,3 +14,4 @@ class AppRoutes {
   static const String adminAddGround = '/admin-add-ground';
   static const String adminBookings = '/admin-bookings';
 }
+

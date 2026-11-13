@@ -5,7 +5,6 @@ import '../../core/routes/app_routes.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/ground_provider.dart';
 import '../../widgets/ground_card.dart';
-import '../../widgets/section_header.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -16,7 +15,15 @@ class HomeScreen extends StatelessWidget {
     final authProvider = Provider.of<AuthProvider>(context);
     final grounds = groundProvider.grounds;
 
-    final filters = ['All', 'Price', 'Available now', 'Near me'];
+    final filters = [
+      'All',
+      'Under ৳800',
+      'Top Rated',
+      'Uposhahar',
+      'Subidbazar',
+      'Tilagor',
+      'Dakshin Surma',
+    ];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -24,7 +31,7 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Green Header with Search
+            // Top Green Header with Search & Location
             Container(
               padding: const EdgeInsets.only(left: 20, right: 20, top: 56, bottom: 28),
               decoration: const BoxDecoration(
@@ -43,16 +50,23 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
-                            'Good evening',
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: Color(0xFFD6F5E3),
-                            ),
+                        children: [
+                          Row(
+                            children: const [
+                              Icon(Icons.location_on, size: 14, color: AppColors.accentLime),
+                              SizedBox(width: 4),
+                              Text(
+                                'Sylhet, Bangladesh',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.accentLime,
+                                ),
+                              ),
+                            ],
                           ),
-                          SizedBox(height: 4),
-                          Text(
+                          const SizedBox(height: 6),
+                          const Text(
                             'Find your turf',
                             style: TextStyle(
                               fontSize: 28,
@@ -90,7 +104,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
 
                   // Search Bar
                   Container(
@@ -100,7 +114,7 @@ class HomeScreen extends StatelessWidget {
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.08),
-                          blurRadius: 10,
+                          blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
                       ],
@@ -110,9 +124,9 @@ class HomeScreen extends StatelessWidget {
                       onChanged: (val) => groundProvider.setSearchQuery(val),
                       style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
                       decoration: const InputDecoration(
-                        icon: Icon(Icons.search, color: AppColors.textSecondary, size: 24),
-                        hintText: 'Search by name or area',
-                        hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 15),
+                        icon: Icon(Icons.search, color: AppColors.textSecondary, size: 22),
+                        hintText: 'Search by turf name or area (e.g. Tilagor, Uposhahar)...',
+                        hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -133,11 +147,11 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   // Filter Chips Row
                   SizedBox(
-                    height: 40,
+                    height: 38,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: filters.length,
-                      separatorBuilder: (context, index) => const SizedBox(width: 10),
+                      separatorBuilder: (context, index) => const SizedBox(width: 8),
                       itemBuilder: (context, index) {
                         final filter = filters[index];
                         final isSelected = groundProvider.selectedFilter == filter;
@@ -146,7 +160,7 @@ class HomeScreen extends StatelessWidget {
                           onTap: () => groundProvider.setFilter(filter),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                             decoration: BoxDecoration(
                               color: isSelected ? AppColors.primary : Colors.white,
                               borderRadius: BorderRadius.circular(20),
@@ -165,7 +179,7 @@ class HomeScreen extends StatelessWidget {
                             child: Text(
                               filter,
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: isSelected ? Colors.white : AppColors.textPrimary,
                               ),
@@ -175,24 +189,54 @@ class HomeScreen extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
 
-                  // Section Header: Nearby turfs & See all
-                  SectionHeader(
-                    title: 'Nearby turfs',
-                    actionLabel: 'See all',
-                    onActionTap: () {},
+                  // Section Header: Nearby turfs & Count
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Indoor Turfs in Sylhet',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${grounds.length} turfs',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 14),
 
                   // Grounds List
                   if (grounds.isEmpty)
                     Container(
-                      padding: const EdgeInsets.all(32),
+                      padding: const EdgeInsets.all(40),
                       alignment: Alignment.center,
-                      child: const Text(
-                        'No turfs found matching criteria',
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                      child: Column(
+                        children: const [
+                          Icon(Icons.search_off_rounded, size: 48, color: AppColors.textMuted),
+                          SizedBox(height: 12),
+                          Text(
+                            'No turfs match your search or filter.',
+                            style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                          ),
+                        ],
                       ),
                     )
                   else

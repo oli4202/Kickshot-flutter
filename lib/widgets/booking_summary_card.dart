@@ -141,3 +141,4 @@ class BookingSummaryCard extends StatelessWidget {
     );
   }
 }
+
