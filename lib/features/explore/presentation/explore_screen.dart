@@ -1,0 +1,630 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../auth/providers/auth_state_provider.dart';
+import '../providers/explore_providers.dart';
+import 'widgets/turf_card.dart';
+import 'widgets/zone_filter_bar.dart';
+
+class ExploreScreen extends ConsumerStatefulWidget {
+  const ExploreScreen({super.key});
+
+  @override
+  ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+  final PageController _spotlightController = PageController();
+  int _activeSpotlightIndex = 0;
+
+  final List<Map<String, dynamic>> _spotlights = [
+    {
+      'tag': 'WEEKEND SPECIAL',
+      'title': 'Night Floodlight Slots',
+      'subtitle': 'Book midnight 11 PM – 2 AM slots with zero booking fee across Sylhet',
+      'color': const Color(0xFF0E6838),
+      'accent': const Color(0xFFD4F833),
+      'icon': Icons.nightlight_round,
+      'badge': '20% Off',
+      'image': 'assets/images/turfs/sylhet_turf_rooftop_night.jpg',
+    },
+    {
+      'tag': 'PREMIER ARENAS',
+      'title': 'Sylhet Caged Astroturfs',
+      'subtitle': 'FIFA standard shock-pad pitches & indoor arenas at Kazitula & Uposhohor',
+      'color': const Color(0xFF1E3A8A),
+      'accent': const Color(0xFF60A5FA),
+      'icon': Icons.stadium_rounded,
+      'badge': 'Top Rated',
+      'image': 'assets/images/turfs/sylhet_turf_aerial_caged.jpg',
+    },
+    {
+      'tag': 'SQUAD MATCH',
+      'title': 'Looking for an Opponent Team?',
+      'subtitle': 'Post a challenge on the Matchmaking board and find rivals in minutes',
+      'color': const Color(0xFF1E293B),
+      'accent': const Color(0xFF38BDF8),
+      'icon': Icons.sports_soccer_rounded,
+      'badge': 'New Challenges',
+      'image': 'assets/images/turfs/local_football_turf_match.jpg',
+    },
+  ];
+
+  @override
+  void dispose() {
+    _spotlightController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final turfs = ref.watch(filteredTurfsProvider);
+    final role = ref.watch(userRoleProvider);
+    final sportFilter = ref.watch(selectedSportFilterProvider);
+    final onlyFavorites = ref.watch(onlyFavoritesFilterProvider);
+    final favorites = ref.watch(favoritesProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: CustomScrollView(
+        slivers: [
+          // Curved Forest Green Header Banner (Phase 1 PDF Page 4)
+          SliverToBoxAdapter(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 44, 20, 24),
+              decoration: const BoxDecoration(
+                color: AppColors.primaryHeader,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(30),
+                  bottomRight: Radius.circular(30),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top Row: Location & Weather Chip + Role Switcher Avatar
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Location & Sylhet Weather Chip
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              children: const [
+                                Icon(Icons.location_on, size: 13, color: AppColors.accentLime),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Sylhet, BD',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Row(
+                              children: [
+                                Text('🌙 24°C', style: TextStyle(fontSize: 11, color: Colors.white70)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Right Actions: Role Switcher & Sign Out
+                      Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () {
+                              final newRole = role == AppRole.player
+                                  ? AppRole.turfOwner
+                                  : AppRole.player;
+                              ref.read(userRoleProvider.notifier).state = newRole;
+                              if (newRole == AppRole.turfOwner) {
+                                context.push('/admin');
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: role == AppRole.turfOwner
+                                    ? AppColors.accentLime
+                                    : const Color(0xFFCEFF27),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    blurRadius: 6,
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    role == AppRole.turfOwner ? Icons.admin_panel_settings : Icons.person_rounded,
+                                    size: 15,
+                                    color: const Color(0xFF0E6838),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    role == AppRole.turfOwner ? 'Owner' : 'Player',
+                                    style: const TextStyle(
+                                      color: Color(0xFF0E6838),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.logout_rounded,
+                              size: 20,
+                              color: Colors.white,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                            tooltip: 'Sign Out',
+                            onPressed: () {
+                              ref.read(authStateProvider.notifier).logout();
+                              context.go('/login');
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Greeting & Title
+                  const Text(
+                    'Good evening ⚽',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Find your turf',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Floating White Search Bar
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.08),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: TextField(
+                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                      onChanged: (val) {
+                        ref.read(searchQueryProvider.notifier).state = val;
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Search by turf name, road, or area...',
+                        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+                        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary, size: 22),
+                        suffixIcon: ref.watch(searchQueryProvider).isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded, size: 18, color: AppColors.textMuted),
+                                onPressed: () {
+                                  ref.read(searchQueryProvider.notifier).state = '';
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Spotlight Feature Carousel Banner
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 130,
+                    child: PageView.builder(
+                      controller: _spotlightController,
+                      itemCount: _spotlights.length,
+                      onPageChanged: (idx) => setState(() => _activeSpotlightIndex = idx),
+                      itemBuilder: (context, index) {
+                        final spot = _spotlights[index];
+                        final imagePath = spot['image'] as String?;
+                        return Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: (spot['color'] as Color).withOpacity(0.3),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: Stack(
+                              children: [
+                                // Real pitch background photo
+                                if (imagePath != null)
+                                  Positioned.fill(
+                                    child: Image.asset(
+                                      imagePath,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+
+                                // Dark Tint & Vignette Gradient
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          (spot['color'] as Color).withOpacity(0.88),
+                                          Colors.black.withOpacity(0.75),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                // Content
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: (spot['accent'] as Color).withOpacity(0.2),
+                                                borderRadius: BorderRadius.circular(6),
+                                                border: Border.all(color: (spot['accent'] as Color).withOpacity(0.6)),
+                                              ),
+                                              child: Text(
+                                                spot['tag'] as String,
+                                                style: TextStyle(
+                                                  color: spot['accent'] as Color,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              spot['title'] as String,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                            Text(
+                                              spot['subtitle'] as String,
+                                              style: TextStyle(
+                                                color: Colors.white.withOpacity(0.9),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Container(
+                                        width: 50,
+                                        height: 50,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withOpacity(0.2),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white.withOpacity(0.3)),
+                                        ),
+                                        child: Icon(spot['icon'] as IconData, color: spot['accent'] as Color, size: 26),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Dots indicator
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(_spotlights.length, (i) {
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: _activeSpotlightIndex == i ? 18 : 6,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: _activeSpotlightIndex == i ? AppColors.primary : AppColors.border,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Sport Category Bar (All Sports, Football, Cricket, Badminton)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildSportPill(
+                      label: 'All Sports',
+                      icon: Icons.sports_soccer_rounded,
+                      isSelected: sportFilter == 'All',
+                      onTap: () => ref.read(selectedSportFilterProvider.notifier).state = 'All',
+                    ),
+                    const SizedBox(width: 8),
+                    _buildSportPill(
+                      label: 'Football & Futsal',
+                      icon: Icons.sports_soccer,
+                      isSelected: sportFilter == 'Football',
+                      onTap: () => ref.read(selectedSportFilterProvider.notifier).state = 'Football',
+                    ),
+                    const SizedBox(width: 8),
+                    _buildSportPill(
+                      label: 'Box Cricket',
+                      icon: Icons.sports_cricket_rounded,
+                      isSelected: sportFilter == 'Cricket',
+                      onTap: () => ref.read(selectedSportFilterProvider.notifier).state = 'Cricket',
+                    ),
+                    const SizedBox(width: 8),
+                    _buildSportPill(
+                      label: 'Badminton',
+                      icon: Icons.sports_tennis_rounded,
+                      isSelected: sportFilter == 'Badminton',
+                      onTap: () => ref.read(selectedSportFilterProvider.notifier).state = 'Badminton',
+                    ),
+                    const SizedBox(width: 8),
+                    // Favorites Toggle Chip
+                    GestureDetector(
+                      onTap: () {
+                        ref.read(onlyFavoritesFilterProvider.notifier).state = !onlyFavorites;
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: onlyFavorites ? const Color(0xFFFEE2E2) : Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: onlyFavorites ? Colors.redAccent : AppColors.border,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              onlyFavorites ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              size: 14,
+                              color: onlyFavorites ? Colors.redAccent : AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Favorites (${favorites.length})',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: onlyFavorites ? Colors.redAccent : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Sylhet Zone Filter Chips (All, Central, East, North, West, South Surma)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: ZoneFilterBar(),
+            ),
+          ),
+
+          // Section Header: "Nearby turfs" • count
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Available Grounds',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${turfs.length} Grounds Active',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Turf Cards List with Real Photos
+          if (turfs.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(40),
+                child: Column(
+                  children: [
+                    const Icon(Icons.search_off_rounded, size: 48, color: AppColors.textMuted),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No Turfs Found',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Try clearing your search keyword or switching zone filters.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: 14),
+                    TextButton(
+                      onPressed: () {
+                        ref.read(searchQueryProvider.notifier).state = '';
+                        ref.read(selectedZoneProvider.notifier).state = 'All';
+                        ref.read(selectedSportFilterProvider.notifier).state = 'All';
+                        ref.read(onlyFavoritesFilterProvider.notifier).state = false;
+                      },
+                      child: const Text('Reset All Filters'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final turf = turfs[index];
+                    return TurfCard(
+                      turf: turf,
+                      onTap: () => context.push('/turf/${turf.id}'),
+                    );
+                  },
+                  childCount: turfs.length,
+                ),
+              ),
+            ),
+
+          const SliverToBoxAdapter(child: SizedBox(height: 30)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSportPill({
+    required String label,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.border,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: isSelected ? Colors.white : AppColors.primary,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                color: isSelected ? Colors.white : AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

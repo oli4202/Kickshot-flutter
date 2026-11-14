@@ -1,0 +1,440 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../data/models/slot_model.dart';
+import '../../../data/models/turf_model.dart';
+import '../../../data/repositories/mock_turf_repository.dart';
+import '../../auth/providers/auth_state_provider.dart';
+import '../../booking/providers/booking_providers.dart';
+import '../../explore/providers/explore_providers.dart';
+import '../providers/admin_providers.dart';
+
+class AdminDashboardScreen extends ConsumerWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedTurf = ref.watch(adminSelectedTurfProvider);
+    final selectedDate = ref.watch(adminSelectedDateProvider);
+    final slotsNotifier = ref.watch(turfSlotsProvider.notifier);
+    ref.watch(turfSlotsProvider);
+    ref.watch(adminKpiProvider);
+
+    // Retrieve slots for selected venue and date
+    final slots = slotsNotifier.getSlotsForTurf(selectedTurf, selectedDate, 1.0);
+    final bookedCount = slots.where((s) => !s.isAvailable).length;
+    final openCount = slots.where((s) => s.isAvailable).length;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Admin',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            const Text(
+              'Dashboard',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: AppColors.textPrimary),
+            ),
+          ],
+        ),
+        actions: [
+          // Switch to Player Mode Toggle
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: AppColors.border),
+              avatar: const Icon(Icons.swap_horiz_rounded, size: 16, color: AppColors.primary),
+              label: const Text(
+                'Player View',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              onPressed: () {
+                ref.read(userRoleProvider.notifier).state = AppRole.player;
+                context.go('/explore');
+              },
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout_rounded, color: AppColors.textSecondary, size: 20),
+            tooltip: 'Sign Out',
+            onPressed: () {
+              ref.read(authStateProvider.notifier).logout();
+              context.go('/login');
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Venue Selector Dropdown
+            _buildVenueSelector(context, ref, selectedTurf),
+            const SizedBox(height: 16),
+
+            // KPI Grid (Matches Phase 1 PDF Page 9: Green KPI card + White KPI card)
+            Row(
+              children: [
+                // Left Green KPI Card
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withOpacity(0.2),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$bookedCount',
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.accentLime,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Bookings today',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+
+                // Right White KPI Card
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$openCount',
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Open slots',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+
+            // Date Strip
+            _buildDateSelector(context, ref, selectedDate),
+            const SizedBox(height: 20),
+
+            // Section Header: "Today" • "Tap slot to block/unblock"
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [
+                Text(
+                  'Today\'s slots',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  'Tap to toggle',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Slots List (Matches Phase 1 PDF Page 9 & 13)
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: slots.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final slot = slots[index];
+                return _buildSlotControlTile(context, ref, selectedTurf, selectedDate, slot);
+              },
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVenueSelector(BuildContext context, WidgetRef ref, TurfModel selectedTurf) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<TurfModel>(
+          value: selectedTurf,
+          isExpanded: true,
+          dropdownColor: Colors.white,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.primary),
+          items: MockTurfRepository.sylhetVenues.map((turf) {
+            return DropdownMenuItem<TurfModel>(
+              value: turf,
+              child: Row(
+                children: [
+                  const Icon(Icons.sports_soccer_rounded, color: AppColors.primary, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      turf.name,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.statusOpenBg,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      turf.zone,
+                      style: const TextStyle(color: AppColors.statusOpenText, fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          onChanged: (newTurf) {
+            if (newTurf != null) {
+              ref.read(adminSelectedTurfProvider.notifier).state = newTurf;
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateSelector(BuildContext context, WidgetRef ref, DateTime selectedDate) {
+    return SizedBox(
+      height: 60,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: 7,
+        itemBuilder: (context, index) {
+          final date = DateTime.now().add(Duration(days: index));
+          final isSelected = date.year == selectedDate.year &&
+              date.month == selectedDate.month &&
+              date.day == selectedDate.day;
+
+          return GestureDetector(
+            onTap: () {
+              ref.read(adminSelectedDateProvider.notifier).state = date;
+            },
+            child: Container(
+              width: 58,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.primary : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    index == 0 ? 'Today' : (index == 1 ? 'Tmrw' : Formatters.dateShort(date).split(',')[0]),
+                    style: TextStyle(
+                      color: isSelected ? Colors.white70 : AppColors.textMuted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${date.day}',
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : AppColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSlotControlTile(
+    BuildContext context,
+    WidgetRef ref,
+    TurfModel turf,
+    DateTime date,
+    SlotModel slot,
+  ) {
+    final isAvailable = slot.status == SlotState.available;
+    final isBooked = slot.status == SlotState.booked;
+    final isOffline = slot.status == SlotState.offlineBooked;
+
+    Color badgeBg;
+    Color badgeText;
+    String badgeLabel;
+
+    if (isAvailable) {
+      badgeBg = AppColors.statusOpenBg;
+      badgeText = AppColors.statusOpenText;
+      badgeLabel = 'Open';
+    } else if (isBooked) {
+      badgeBg = AppColors.statusBookedBg;
+      badgeText = AppColors.statusBookedText;
+      badgeLabel = 'Booked';
+    } else {
+      badgeBg = AppColors.statusBlockedBg;
+      badgeText = AppColors.statusBlockedText;
+      badgeLabel = 'Blocked';
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Time & Booked By
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                slot.timeRangeLabel,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                isAvailable
+                    ? 'Available for app booking'
+                    : (slot.bookedBy ?? 'Player reservation'),
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+
+          // Status & Block / Unblock Toggle Button (Phase 1 PDF Page 13)
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  badgeLabel,
+                  style: TextStyle(
+                    color: badgeText,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (!isBooked)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isOffline ? AppColors.primary : AppColors.statusBlockedText,
+                    side: BorderSide(color: isOffline ? AppColors.primary : AppColors.statusBlockedBorder),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () {
+                    ref.read(turfSlotsProvider.notifier).toggleSlotOffline(turf.id, date, slot.id);
+                  },
+                  child: Text(
+                    isOffline ? 'Unblock' : 'Block',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
