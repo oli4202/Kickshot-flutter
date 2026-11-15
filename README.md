@@ -5,7 +5,7 @@ KickShot is a cross-platform mobile application developed with Flutter that enab
 ---
 
 ## 🎥 Phase 1 Demo Video
-- **Video Walkthrough:** [Watch Phase 1 App Demo Video (3 Min)]([https://drive.google.com/file/d/1ckHcbuh5yyTxmvxERBwyQwOI4T9UfdSN/view?usp=sharing)
+- **Video Walkthrough:** [Watch Phase 1 App Demo Video (3 Min)](https://drive.google.com/file/d/1ckHcbuh5yyTxmvxERBwyQwOI4T9UfdSN/view?usp=sharing)
 
 ---
 
