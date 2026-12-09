@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/turf_model.dart';
+import '../../../data/repositories/firestore_turf_repository.dart';
 import '../../../data/repositories/mock_turf_repository.dart';
 
 enum AppRole {
@@ -36,8 +37,13 @@ final favoritesProvider =
   return FavoritesNotifier();
 });
 
+final turfsStreamProvider = StreamProvider<List<TurfModel>>((ref) {
+  return FirestoreTurfRepository.watchTurfs();
+});
+
 final allTurfsProvider = Provider<List<TurfModel>>((ref) {
-  return MockTurfRepository.sylhetVenues;
+  final asyncTurfs = ref.watch(turfsStreamProvider);
+  return asyncTurfs.valueOrNull ?? MockTurfRepository.sylhetVenues;
 });
 
 final filteredTurfsProvider = Provider<List<TurfModel>>((ref) {

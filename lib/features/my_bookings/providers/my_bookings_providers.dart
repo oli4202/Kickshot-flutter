@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/booking_model.dart';
+import '../../../data/repositories/firestore_turf_repository.dart';
 
 class MyBookingsNotifier extends StateNotifier<List<BookingModel>> {
   MyBookingsNotifier()
@@ -46,13 +47,22 @@ class MyBookingsNotifier extends StateNotifier<List<BookingModel>> {
           ),
         ]);
 
-  void addBooking(BookingModel booking) {
+  void addBooking(BookingModel booking, {String userId = 'guest_user'}) {
     state = [booking, ...state];
+    final dateKey =
+        '${booking.date.year}-${booking.date.month.toString().padLeft(2, '0')}-${booking.date.day.toString().padLeft(2, '0')}';
+    FirestoreTurfRepository.createBookingWithLock(
+      booking: booking,
+      userId: userId,
+      dateKey: dateKey,
+    ).catchError((_) {});
   }
 
   void cancelBooking(String bookingId) {
+    BookingModel? target;
     state = state.map((b) {
       if (b.bookingId == bookingId) {
+        target = b;
         return BookingModel(
           bookingId: b.bookingId,
           turfId: b.turfId,
@@ -76,6 +86,18 @@ class MyBookingsNotifier extends StateNotifier<List<BookingModel>> {
       }
       return b;
     }).toList();
+
+    if (target != null) {
+      final b = target!;
+      final dateKey =
+          '${b.date.year}-${b.date.month.toString().padLeft(2, '0')}-${b.date.day.toString().padLeft(2, '0')}';
+      FirestoreTurfRepository.cancelBooking(
+        bookingId: b.bookingId,
+        turfId: b.turfId,
+        dateKey: dateKey,
+        timeSlot: b.timeSlot,
+      ).catchError((_) {});
+    }
   }
 }
 

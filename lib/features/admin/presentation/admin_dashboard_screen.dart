@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/slot_model.dart';
 import '../../../data/models/turf_model.dart';
+import '../../../data/repositories/firestore_turf_repository.dart';
 import '../../../data/repositories/mock_turf_repository.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../booking/providers/booking_providers.dart';
@@ -66,6 +67,11 @@ class AdminDashboardScreen extends ConsumerWidget {
                 context.go('/explore');
               },
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_business_rounded, color: AppColors.primary, size: 22),
+            tooltip: 'Add Ground',
+            onPressed: () => _showAddGroundDialog(context),
           ),
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: AppColors.textSecondary, size: 20),
@@ -172,6 +178,71 @@ class AdminDashboardScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+
+            // Live Registered Accounts Card (Firestore users collection)
+            StreamBuilder<int>(
+              stream: FirestoreTurfRepository.watchRegisteredUsersCount(),
+              builder: (context, snapshot) {
+                final count = snapshot.data ?? 0;
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.people_alt_rounded,
+                          color: AppColors.primary,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Registered Accounts',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Live from Firebase Firestore',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '$count',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 22),
 
@@ -434,6 +505,132 @@ class AdminDashboardScreen extends ConsumerWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _showAddGroundDialog(BuildContext context) {
+    final formKey = GlobalKey<FormState>();
+    final nameCtrl = TextEditingController();
+    final addressCtrl = TextEditingController();
+    final dayPriceCtrl = TextEditingController(text: '1000');
+    final nightPriceCtrl = TextEditingController(text: '1400');
+    String selectedZone = 'Central';
+    String selectedSport = 'Football';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Add New Ground'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Ground Name'),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: addressCtrl,
+                    decoration: const InputDecoration(labelText: 'Sylhet Address'),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedZone,
+                    decoration: const InputDecoration(labelText: 'Zone'),
+                    items: const ['Central', 'East', 'North', 'West', 'South Surma']
+                        .map((z) => DropdownMenuItem(value: z, child: Text(z)))
+                        .toList(),
+                    onChanged: (v) => setState(() => selectedZone = v ?? 'Central'),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedSport,
+                    decoration: const InputDecoration(labelText: 'Sport'),
+                    items: const ['Football', 'Cricket', 'Badminton']
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (v) => setState(() => selectedSport = v ?? 'Football'),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: dayPriceCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Day ৳'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: nightPriceCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Night ৳'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+                final id = 'turf_${DateTime.now().millisecondsSinceEpoch}';
+                final turf = TurfModel(
+                  id: id,
+                  name: nameCtrl.text.trim(),
+                  zone: selectedZone,
+                  address: addressCtrl.text.trim(),
+                  latitude: 24.8965,
+                  longitude: 91.8780,
+                  hours: '8:00 AM – 12:00 AM',
+                  phone: '+8801700000000',
+                  formats: const ['5v5'],
+                  sports: [selectedSport],
+                  features: const ['Floodlights', 'Parking'],
+                  dayPrice: int.tryParse(dayPriceCtrl.text) ?? 1000,
+                  nightPrice: int.tryParse(nightPriceCtrl.text) ?? 1400,
+                  rating: 4.8,
+                  reviewCount: 1,
+                  dimensions: '100 x 60 ft',
+                  turfSurface: '3G Artificial Grass',
+                  photoUrls: [
+                    selectedSport == 'Cricket'
+                        ? 'assets/images/turfs/sylhet_box_cricket_night.jpg'
+                        : selectedSport == 'Badminton'
+                            ? 'assets/images/turfs/sylhet_badminton_hall.jpg'
+                            : 'assets/images/turfs/local_football_turf_match.jpg',
+                  ],
+                );
+                await FirestoreTurfRepository.saveTurf(turf);
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('${turf.name} saved to Firestore!')),
+                  );
+                }
+              },
+              child: const Text('Save Ground'),
+            ),
+          ],
+        ),
       ),
     );
   }

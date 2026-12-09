@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/services/firebase_service.dart';
 import '../../explore/providers/explore_providers.dart';
 
 class UserAccount {
@@ -84,15 +87,82 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required AppRole role,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
-    await Future.delayed(const Duration(milliseconds: 600));
 
-    if (password.length < 4) {
+    if (password.length < 6 && FirebaseService.isInitialized) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Password must be at least 6 characters long.',
+      );
+      return false;
+    } else if (password.length < 4) {
       state = state.copyWith(
         isLoading: false,
         errorMessage: 'Password must be at least 4 characters long.',
       );
       return false;
     }
+
+    if (FirebaseService.isInitialized) {
+      try {
+        final email = phoneOrEmail.contains('@')
+            ? phoneOrEmail.trim()
+            : '${phoneOrEmail.replaceAll(RegExp(r'[^0-9]'), '')}@kickshot.bd';
+
+        final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+        final uid = cred.user!.uid;
+
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .get();
+
+        final data = doc.data();
+        final storedRole = data?['role'] == 'turfOwner'
+            ? AppRole.turfOwner
+            : AppRole.player;
+        final effectiveRole =
+            data != null ? storedRole : role;
+
+        final user = UserAccount(
+          id: uid,
+          name: (data?['name'] as String?) ??
+              (effectiveRole == AppRole.turfOwner
+                  ? 'Ground Manager'
+                  : 'KickShot Player'),
+          phone: (data?['phone'] as String?) ?? phoneOrEmail,
+          email: (data?['email'] as String?) ?? email,
+          role: effectiveRole,
+          sylhetZone: (data?['sylhetZone'] as String?) ?? 'Zindabazar',
+          primarySport: (data?['primarySport'] as String?) ?? 'Football',
+        );
+
+        _ref.read(userRoleProvider.notifier).state = effectiveRole;
+        state = AuthState(
+          isAuthenticated: true,
+          isGuest: false,
+          user: user,
+          isLoading: false,
+        );
+        return true;
+      } on FirebaseAuthException catch (e) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: e.message ?? 'Authentication failed.',
+        );
+        return false;
+      } catch (e) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'Login error: $e',
+        );
+        return false;
+      }
+    }
+
+    await Future.delayed(const Duration(milliseconds: 600));
 
     final isManager = role == AppRole.turfOwner ||
         phoneOrEmail.toLowerCase().contains('admin') ||
@@ -131,7 +201,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required AppRole role,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
-    await Future.delayed(const Duration(milliseconds: 700));
 
     if (name.trim().isEmpty) {
       state = state.copyWith(
@@ -148,6 +217,63 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return false;
     }
+
+    final generatedEmail =
+        '${phone.replaceAll(RegExp(r'[^0-9]'), '')}@kickshot.bd';
+
+    if (FirebaseService.isInitialized) {
+      try {
+        final cred =
+            await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: generatedEmail,
+          password: password,
+        );
+        final uid = cred.user!.uid;
+
+        final user = UserAccount(
+          id: uid,
+          name: name.trim(),
+          phone: phone.trim(),
+          email: generatedEmail,
+          role: role,
+          sylhetZone: sylhetZone,
+          primarySport: primarySport,
+        );
+
+        await FirebaseFirestore.instance.collection('users').doc(uid).set({
+          'name': user.name,
+          'phone': user.phone,
+          'email': user.email,
+          'role': role == AppRole.turfOwner ? 'turfOwner' : 'player',
+          'sylhetZone': user.sylhetZone,
+          'primarySport': user.primarySport,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        _ref.read(userRoleProvider.notifier).state = role;
+        state = AuthState(
+          isAuthenticated: true,
+          isGuest: false,
+          user: user,
+          isLoading: false,
+        );
+        return true;
+      } on FirebaseAuthException catch (e) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: e.message ?? 'Registration failed.',
+        );
+        return false;
+      } catch (e) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'Registration error: $e',
+        );
+        return false;
+      }
+    }
+
+    await Future.delayed(const Duration(milliseconds: 700));
 
     final user = UserAccount(
       id: 'user_${DateTime.now().millisecondsSinceEpoch}',
@@ -175,7 +301,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState.guest();
   }
 
-  void logout() {
+  Future<void> logout() async {
+    if (FirebaseService.isInitialized) {
+      await FirebaseAuth.instance.signOut();
+    }
     _ref.read(userRoleProvider.notifier).state = AppRole.player;
     state = AuthState.initial();
   }

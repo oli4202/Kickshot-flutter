@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "977526647686",
+    "project_id": "kickshot-ef394",
+    "storage_bucket": "kickshot-ef394.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:977526647686:android:c66fd612b6f1bf24e89a07",
+        "android_client_info": {
+          "package_name": "com.kickshot.kickshot"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBe3iWgObw9ueytLNLN_9E5EtMk4m3GVBY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
