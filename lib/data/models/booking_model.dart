@@ -15,6 +15,7 @@ class BookingModel {
   final int playerCount;
   final int splitPerPlayer;
   final String qrData;
+  final String playerName;
   final String status; // 'confirmed', 'completed', 'cancelled'
   final DateTime createdAt;
 
@@ -35,6 +36,7 @@ class BookingModel {
     required this.playerCount,
     required this.splitPerPlayer,
     required this.qrData,
+    this.playerName = '',
     this.status = 'confirmed',
     required this.createdAt,
   });

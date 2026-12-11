@@ -88,46 +88,54 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // Location & Sylhet Weather Chip
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              children: const [
-                                Icon(Icons.location_on, size: 13, color: AppColors.accentLime),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Sylhet, BD',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
-                              ],
-                            ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.location_on, size: 12, color: AppColors.accentLime),
+                                    SizedBox(width: 3),
+                                    Text(
+                                      'Sylhet, BD',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Text(
+                                  '🌙 24°C',
+                                  style: TextStyle(fontSize: 10.5, color: Colors.white70),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.08),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              children: [
-                                Text('🌙 24°C', style: TextStyle(fontSize: 11, color: Colors.white70)),
-                              ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
+                      const SizedBox(width: 6),
 
-                      // Right Actions: Role Switcher & Sign Out
+                      // Right Actions: Role Switcher, Notifications, Profile & Sign Out
                       Row(
                         children: [
                           GestureDetector(
@@ -141,7 +149,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               }
                             },
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                               decoration: BoxDecoration(
                                 color: role == AppRole.turfOwner
                                     ? AppColors.accentLime
@@ -159,10 +167,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                 children: [
                                   Icon(
                                     role == AppRole.turfOwner ? Icons.admin_panel_settings : Icons.person_rounded,
-                                    size: 15,
+                                    size: 14,
                                     color: const Color(0xFF0E6838),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 3),
                                   Text(
                                     role == AppRole.turfOwner ? 'Owner' : 'Player',
                                     style: const TextStyle(
@@ -175,26 +183,82 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 2),
+                          // Player Notification Bell (New Grounds Added)
+                          Builder(
+                            builder: (context) {
+                              final playerNotifs =
+                                  ref.watch(allPlayerNotificationsProvider);
+                              final readIds =
+                                  ref.watch(readPlayerNotificationIdsProvider);
+                              final unreadCount = playerNotifs
+                                  .where((n) =>
+                                      !readIds.contains((n['id'] ?? '').toString()))
+                                  .length;
+                              return Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.notifications_none_rounded,
+                                      size: 21,
+                                      color: Colors.white,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 33,
+                                      minHeight: 34,
+                                    ),
+                                    tooltip: 'New Grounds & Alerts',
+                                    onPressed: () =>
+                                        _showPlayerNotificationsSheet(
+                                      context,
+                                      ref,
+                                    ),
+                                  ),
+                                  if (unreadCount > 0)
+                                    Positioned(
+                                      right: 3,
+                                      top: 4,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(3.5),
+                                        decoration: const BoxDecoration(
+                                          color: Colors.redAccent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                          '$unreadCount',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
                           IconButton(
                             icon: const Icon(
                               Icons.account_circle_outlined,
-                              size: 22,
+                              size: 21,
                               color: Colors.white,
                             ),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                            constraints: const BoxConstraints(minWidth: 33, minHeight: 34),
                             tooltip: 'Profile & Settings',
                             onPressed: () => _showProfileSheet(context, ref),
                           ),
                           IconButton(
                             icon: const Icon(
                               Icons.logout_rounded,
-                              size: 20,
+                              size: 19,
                               color: Colors.white,
                             ),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                            constraints: const BoxConstraints(minWidth: 33, minHeight: 34),
                             tooltip: 'Sign Out',
                             onPressed: () {
                               ref.read(authStateProvider.notifier).logout();
@@ -794,6 +858,196 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showPlayerNotificationsSheet(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final notifs = sheetRef.watch(allPlayerNotificationsProvider);
+          final readIds = sheetRef.watch(readPlayerNotificationIdsProvider);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.notifications_active_rounded,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'New Grounds & Alerts',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (notifs.isNotEmpty)
+                      TextButton(
+                        onPressed: () {
+                          final allIds = notifs
+                              .map((n) => (n['id'] ?? '').toString())
+                              .where((id) => id.isNotEmpty)
+                              .toSet();
+                          sheetRef
+                              .read(readPlayerNotificationIdsProvider.notifier)
+                              .update((prev) => {...prev, ...allIds});
+                        },
+                        child: const Text('Mark all read'),
+                      ),
+                  ],
+                ),
+                const Divider(),
+                if (notifs.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 30),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.stadium_outlined,
+                          size: 40,
+                          color: AppColors.textMuted,
+                        ),
+                        SizedBox(height: 10),
+                        Text(
+                          'No new ground alerts yet.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: notifs.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, idx) {
+                        final n = notifs[idx];
+                        final id = (n['id'] ?? n['turfId'] ?? '').toString();
+                        final turfId = (n['turfId'] ?? id).toString();
+                        final isUnread = !readIds.contains(id);
+                        final sport = (n['sport'] ?? 'Football').toString();
+                        final sportIcon = sport == 'Cricket'
+                            ? Icons.sports_cricket_rounded
+                            : sport == 'Badminton'
+                                ? Icons.sports_tennis_rounded
+                                : Icons.sports_soccer_rounded;
+
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          leading: CircleAvatar(
+                            backgroundColor: isUnread
+                                ? AppColors.primaryLight
+                                : AppColors.surfaceLight,
+                            child: Icon(
+                              sportIcon,
+                              color: isUnread
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                              size: 20,
+                            ),
+                          ),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'New Ground: ${n['turfName'] ?? 'Turf'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: isUnread
+                                        ? FontWeight.bold
+                                        : FontWeight.w600,
+                                    fontSize: 14,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              if (isUnread)
+                                Container(
+                                  margin: const EdgeInsets.only(left: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accentLime,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text(
+                                    'NEW',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          subtitle: Text(
+                            '${n['zone'] ?? 'Sylhet'} • $sport • From ৳${n['dayPrice'] ?? 1000}/hr',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.primary,
+                          ),
+                          onTap: () {
+                            sheetRef
+                                .read(readPlayerNotificationIdsProvider.notifier)
+                                .update((prev) => {...prev, id});
+                            Navigator.pop(ctx);
+                            if (turfId.isNotEmpty) {
+                              context.push('/turf/$turfId');
+                            }
+                          },
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

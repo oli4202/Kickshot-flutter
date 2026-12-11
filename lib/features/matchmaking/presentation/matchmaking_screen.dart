@@ -93,39 +93,46 @@ class _MatchmakingScreenState extends ConsumerState<MatchmakingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: const Color(0xFFD4F833).withOpacity(0.3),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(0xFFD4F833).withOpacity(0.3),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.bolt_rounded,
+                                size: 14,
+                                color: Color(0xFFD4F833),
+                              ),
+                              SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'SYLHET COMMUNITY MATCHES',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFD4F833),
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(
-                              Icons.bolt_rounded,
-                              size: 15,
-                              color: Color(0xFFD4F833),
-                            ),
-                            SizedBox(width: 4),
-                            Text(
-                              'SYLHET COMMUNITY MATCHES',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFD4F833),
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
+                      const SizedBox(width: 8),
                       // Post Challenge Button
                       ElevatedButton.icon(
                         onPressed: () => _openCreateChallengeSheet(context),
@@ -394,28 +401,32 @@ class _MatchmakingScreenState extends ConsumerState<MatchmakingScreen> {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: const Color(0xFFD4F833)),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  count,
-                  style: GoogleFonts.outfit(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+            Icon(icon, size: 15, color: const Color(0xFFD4F833)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    count,
+                    style: GoogleFonts.outfit(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Color(0xFFD6F5E3),
-                    fontWeight: FontWeight.w500,
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      color: Color(0xFFD6F5E3),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -806,40 +817,48 @@ class _MatchmakingScreenState extends ConsumerState<MatchmakingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          for (int i = 0; i < ch.totalSpots; i++) ...[
-                            Container(
-                              width: 14,
-                              height: 14,
-                              margin: const EdgeInsets.only(right: 4),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i < ch.filledSpots
-                                    ? const Color(0xFF0E6838)
-                                    : Colors.transparent,
-                                border: Border.all(
-                                  color: const Color(0xFF0E6838),
-                                  width: 1.5,
+                      Flexible(
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            for (int i = 0; i < (ch.totalSpots > 8 ? 8 : ch.totalSpots); i++)
+                              Container(
+                                width: 13,
+                                height: 13,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: i < ch.filledSpots
+                                      ? const Color(0xFF0E6838)
+                                      : Colors.transparent,
+                                  border: Border.all(
+                                    color: const Color(0xFF0E6838),
+                                    width: 1.5,
+                                  ),
                                 ),
+                                child: i < ch.filledSpots
+                                    ? const Icon(
+                                        Icons.check,
+                                        size: 9,
+                                        color: Colors.white,
+                                      )
+                                    : null,
                               ),
-                              child: i < ch.filledSpots
-                                  ? const Icon(
-                                      Icons.check,
-                                      size: 10,
-                                      color: Colors.white,
-                                    )
-                                  : null,
-                            ),
                           ],
-                        ],
+                        ),
                       ),
-                      Text(
-                        '${ch.filledSpots}/${ch.totalSpots} spots ready (${ch.totalSpots - ch.filledSpots} open)',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0E6838),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${ch.filledSpots}/${ch.totalSpots} spots ready (${ch.totalSpots - ch.filledSpots} open)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0E6838),
+                          ),
                         ),
                       ),
                     ],

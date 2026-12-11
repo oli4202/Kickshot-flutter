@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/slot_model.dart';
 import '../../../data/models/turf_model.dart';
 import '../../../data/repositories/mock_turf_repository.dart';
+import '../../explore/providers/explore_providers.dart';
 
 final selectedDateProvider = StateProvider<DateTime>((ref) {
   final now = DateTime.now();
@@ -16,7 +17,8 @@ final isAdvancePaymentProvider = StateProvider<bool>((ref) => true); // 30% adva
 final selectedPaymentMethodProvider = StateProvider<String>((ref) => 'bKash');
 
 class TurfSlotsNotifier extends StateNotifier<Map<String, List<SlotModel>>> {
-  TurfSlotsNotifier() : super({});
+  final Ref _ref;
+  TurfSlotsNotifier(this._ref) : super({});
 
   String _getKey(String turfId, DateTime date) {
     return '${turfId}_${date.year}_${date.month}_${date.day}';
@@ -25,14 +27,31 @@ class TurfSlotsNotifier extends StateNotifier<Map<String, List<SlotModel>>> {
   // Pure getter - NEVER mutates provider state during build!
   List<SlotModel> getSlotsForTurf(TurfModel turf, DateTime date, double duration) {
     final key = _getKey(turf.id, date);
-    if (state.containsKey(key)) {
-      return state[key]!;
-    }
-    return _createDefaultSlots(turf, date);
+    final baseSlots = state.containsKey(key)
+        ? state[key]!
+        : _createDefaultSlots(turf, date);
+    return _applyDuration(baseSlots, duration);
+  }
+
+  List<SlotModel> _applyDuration(List<SlotModel> slots, double duration) {
+    return slots.map((s) {
+      return SlotModel(
+        id: s.id,
+        turfId: s.turfId,
+        date: s.date,
+        startHour: s.startHour,
+        durationHours: duration,
+        price: (s.price * duration).round(),
+        isPeakNight: s.isPeakNight,
+        status: s.status,
+        bookedBy: s.bookedBy,
+      );
+    }).toList();
   }
 
   List<SlotModel> _createDefaultSlotsForId(String turfId, DateTime date) {
-    final turf = MockTurfRepository.sylhetVenues.firstWhere(
+    final allTurfs = _ref.read(allTurfsProvider);
+    final turf = allTurfs.firstWhere(
       (t) => t.id == turfId,
       orElse: () => MockTurfRepository.sylhetVenues.first,
     );
@@ -116,5 +135,5 @@ class TurfSlotsNotifier extends StateNotifier<Map<String, List<SlotModel>>> {
 
 final turfSlotsProvider =
     StateNotifierProvider<TurfSlotsNotifier, Map<String, List<SlotModel>>>((ref) {
-  return TurfSlotsNotifier();
+  return TurfSlotsNotifier(ref);
 });

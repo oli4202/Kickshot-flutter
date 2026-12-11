@@ -81,7 +81,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 bottom: 36,
               ),
               decoration: const BoxDecoration(
-                color: Color(0xFF0E6838), // Forest Green
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0A4F2A),
+                    Color(0xFF0E6838),
+                  ],
+                ),
+                image: DecorationImage(
+                  image: AssetImage('assets/images/turfs/sylhet_turf_aerial_caged.jpg'),
+                  fit: BoxFit.cover,
+                  opacity: 0.14,
+                  colorFilter: ColorFilter.mode(
+                    Color(0xFF0E6838),
+                    BlendMode.softLight,
+                  ),
+                ),
                 borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(36),
                   bottomRight: Radius.circular(36),

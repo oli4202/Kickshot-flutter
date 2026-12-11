@@ -10,6 +10,7 @@ import '../../../data/repositories/mock_turf_repository.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../booking/providers/booking_providers.dart';
 import '../../explore/providers/explore_providers.dart';
+import '../../my_bookings/providers/my_bookings_providers.dart';
 import '../providers/admin_providers.dart';
 
 class AdminDashboardScreen extends ConsumerWidget {
@@ -68,10 +69,61 @@ class AdminDashboardScreen extends ConsumerWidget {
               },
             ),
           ),
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: FirestoreTurfRepository.watchNotifications(),
+            builder: (context, snap) {
+              final firestoreNotifs = snap.data ?? [];
+              final localBookings = ref.watch(myBookingsProvider);
+              final notifs = firestoreNotifs.isNotEmpty
+                  ? firestoreNotifs
+                  : localBookings
+                      .where((b) => b.status == 'confirmed')
+                      .map((b) => <String, dynamic>{
+                            'id': b.bookingId,
+                            'turfName': b.turfName,
+                            'timeSlot': b.timeSlot,
+                            'paymentMethod': b.paymentMethod,
+                            'amount': b.advancePaid,
+                            'isRead': false,
+                          })
+                      .toList();
+              final unreadCount = notifs.where((n) => n['isRead'] != true).length;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.notifications_none_rounded, color: AppColors.textPrimary, size: 23),
+                    tooltip: 'Booking Alerts',
+                    onPressed: () => _showNotificationsSheet(context, ref, notifs),
+                  ),
+                  if (unreadCount > 0)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: Colors.redAccent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '$unreadCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.add_business_rounded, color: AppColors.primary, size: 22),
             tooltip: 'Add Ground',
-            onPressed: () => _showAddGroundDialog(context),
+            onPressed: () => _showAddGroundDialog(context, ref),
           ),
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: AppColors.textSecondary, size: 20),
@@ -244,6 +296,111 @@ class AdminDashboardScreen extends ConsumerWidget {
                 );
               },
             ),
+            const SizedBox(height: 12),
+
+            // Revenue & Money Paid Card
+            Builder(
+              builder: (context) {
+                final allBookings = ref.watch(myBookingsProvider);
+                final turfBookings = allBookings
+                    .where((b) =>
+                        b.turfId == selectedTurf.id &&
+                        b.status == 'confirmed')
+                    .toList();
+                final bookedSlots =
+                    slots.where((s) => s.status == SlotState.booked).toList();
+
+                final bookingsTotal =
+                    turfBookings.fold<int>(0, (sum, b) => sum + b.totalCost);
+                final bookingsPaid =
+                    turfBookings.fold<int>(0, (sum, b) => sum + b.advancePaid);
+
+                final slotTotal =
+                    bookedSlots.fold<int>(0, (sum, s) => sum + s.price);
+                final slotPaid = (slotTotal * 0.3).round();
+
+                final totalRevenue =
+                    bookingsTotal > 0 ? bookingsTotal : slotTotal;
+                final onlinePaid =
+                    bookingsTotal > 0 ? bookingsPaid : slotPaid;
+                final dueAtVenue = totalRevenue - onlinePaid;
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Revenue & Payments',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '৳$totalRevenue',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Paid Online (bKash/Nagad)', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                                  const SizedBox(height: 2),
+                                  Text('৳$onlinePaid', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceLight,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Due at Venue', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                                  const SizedBox(height: 2),
+                                  Text('৳$dueAtVenue', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 22),
 
             // Date Strip
@@ -293,6 +450,11 @@ class AdminDashboardScreen extends ConsumerWidget {
   }
 
   Widget _buildVenueSelector(BuildContext context, WidgetRef ref, TurfModel selectedTurf) {
+    final turfs = ref.watch(allTurfsProvider);
+    final currentTurf = turfs.firstWhere(
+      (t) => t.id == selectedTurf.id,
+      orElse: () => turfs.first,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: BoxDecoration(
@@ -302,11 +464,11 @@ class AdminDashboardScreen extends ConsumerWidget {
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<TurfModel>(
-          value: selectedTurf,
+          value: currentTurf,
           isExpanded: true,
           dropdownColor: Colors.white,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.primary),
-          items: MockTurfRepository.sylhetVenues.map((turf) {
+          items: turfs.map((turf) {
             return DropdownMenuItem<TurfModel>(
               value: turf,
               child: Row(
@@ -433,7 +595,10 @@ class AdminDashboardScreen extends ConsumerWidget {
       badgeLabel = 'Blocked';
     }
 
-    return Container(
+    return InkWell(
+      onTap: () => _showSlotDetailSheet(context, ref, turf, date, slot),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -506,13 +671,216 @@ class AdminDashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
+      ),
     );
   }
 
-  void _showAddGroundDialog(BuildContext context) {
+  void _showNotificationsSheet(
+    BuildContext context,
+    WidgetRef ref,
+    List<Map<String, dynamic>> notifs,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Booking Alerts',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await FirestoreTurfRepository.markAllNotificationsRead();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Mark all read'),
+                ),
+              ],
+            ),
+            const Divider(),
+            if (notifs.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Text(
+                  'No new booking alerts yet.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: notifs.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, idx) {
+                    final n = notifs[idx];
+                    final isUnread = n['isRead'] != true;
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: isUnread
+                            ? AppColors.primaryLight
+                            : AppColors.surfaceLight,
+                        child: Icon(
+                          Icons.sports_soccer_rounded,
+                          color: isUnread
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        '${n['turfName'] ?? 'Turf'}',
+                        style: TextStyle(
+                          fontWeight:
+                              isUnread ? FontWeight.bold : FontWeight.w500,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${n['timeSlot'] ?? ''} · ${n['paymentMethod'] ?? ''}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: Text(
+                        '৳${n['amount'] ?? 0}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      onTap: () {
+                        final turfs = ref.read(allTurfsProvider);
+                        final turfId = n['turfId'] as String?;
+                        final turfName = n['turfName'] as String?;
+                        final matched = turfs.firstWhere(
+                          (t) =>
+                              (turfId != null && t.id == turfId) ||
+                              (turfName != null && t.name == turfName),
+                          orElse: () => turfs.first,
+                        );
+                        ref.read(adminSelectedTurfProvider.notifier).state =
+                            matched;
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSlotDetailSheet(
+    BuildContext context,
+    WidgetRef ref,
+    TurfModel turf,
+    DateTime date,
+    SlotModel slot,
+  ) {
+    final isBooked = slot.status == SlotState.booked;
+    final isOffline = slot.status == SlotState.offlineBooked;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    turf.name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isBooked
+                        ? AppColors.statusBookedBg
+                        : isOffline
+                            ? Colors.red.shade50
+                            : AppColors.statusOpenBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    isBooked ? 'Booked' : isOffline ? 'Blocked' : 'Open',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: isBooked
+                          ? AppColors.statusBookedText
+                          : isOffline
+                              ? Colors.redAccent
+                              : AppColors.statusOpenText,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text('Time Slot: ${slot.startHour % 12 == 0 ? 12 : slot.startHour % 12} ${slot.startHour >= 12 ? 'PM' : 'AM'}', style: const TextStyle(fontSize: 14)),
+            const SizedBox(height: 6),
+            Text('Slot Price: ৳${slot.price}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.primary)),
+            if (isBooked && slot.bookedBy != null) ...[
+              const SizedBox(height: 6),
+              Text('Booked By: ${slot.bookedBy}', style: const TextStyle(fontSize: 14)),
+            ],
+            const SizedBox(height: 18),
+            if (!isBooked)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    ref
+                        .read(turfSlotsProvider.notifier)
+                        .toggleSlotOffline(turf.id, date, slot.id);
+                    Navigator.pop(ctx);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isOffline ? AppColors.primary : Colors.redAccent,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(isOffline ? 'Unblock Slot' : 'Block Slot (Offline Booking)'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAddGroundDialog(BuildContext context, WidgetRef ref) {
     final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController();
     final addressCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController(text: '+8801711000000');
     final dayPriceCtrl = TextEditingController(text: '1000');
     final nightPriceCtrl = TextEditingController(text: '1400');
     String selectedZone = 'Central';
@@ -522,7 +890,16 @@ class AdminDashboardScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Add New Ground'),
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text(
+            'Add New Ground',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -531,22 +908,46 @@ class AdminDashboardScreen extends ConsumerWidget {
                 children: [
                   TextFormField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Ground Name'),
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Ground Name',
+                      hintText: 'e.g. Sylhet Premier Turf',
+                    ),
                     validator: (v) =>
                         (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: addressCtrl,
-                    decoration: const InputDecoration(labelText: 'Sylhet Address'),
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Sylhet Address',
+                      hintText: 'e.g. Uposhohor Block B, Sylhet',
+                    ),
                     validator: (v) =>
                         (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                   const SizedBox(height: 10),
+                  TextFormField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: const InputDecoration(labelText: 'Contact Phone'),
+                  ),
+                  const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: selectedZone,
+                    dropdownColor: Colors.white,
+                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
                     decoration: const InputDecoration(labelText: 'Zone'),
-                    items: const ['Central', 'East', 'North', 'West', 'South Surma']
+                    items: const [
+                      'Central',
+                      'East',
+                      'North',
+                      'West',
+                      'South Surma',
+                      'Outer Sylhet',
+                    ]
                         .map((z) => DropdownMenuItem(value: z, child: Text(z)))
                         .toList(),
                     onChanged: (v) => setState(() => selectedZone = v ?? 'Central'),
@@ -554,6 +955,8 @@ class AdminDashboardScreen extends ConsumerWidget {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: selectedSport,
+                    dropdownColor: Colors.white,
+                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
                     decoration: const InputDecoration(labelText: 'Sport'),
                     items: const ['Football', 'Cricket', 'Badminton']
                         .map((s) => DropdownMenuItem(value: s, child: Text(s)))
@@ -567,6 +970,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                         child: TextFormField(
                           controller: dayPriceCtrl,
                           keyboardType: TextInputType.number,
+                          style: const TextStyle(color: AppColors.textPrimary),
                           decoration: const InputDecoration(labelText: 'Day ৳'),
                         ),
                       ),
@@ -575,6 +979,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                         child: TextFormField(
                           controller: nightPriceCtrl,
                           keyboardType: TextInputType.number,
+                          style: const TextStyle(color: AppColors.textPrimary),
                           decoration: const InputDecoration(labelText: 'Night ৳'),
                         ),
                       ),
@@ -590,42 +995,128 @@ class AdminDashboardScreen extends ConsumerWidget {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () async {
                 if (!formKey.currentState!.validate()) return;
                 final id = 'turf_${DateTime.now().millisecondsSinceEpoch}';
+
+                // Zone-accurate Sylhet coordinates so Turf Map places pin properly
+                double lat = 24.8965;
+                double lng = 91.8780;
+                switch (selectedZone) {
+                  case 'East':
+                    lat = 24.8955;
+                    lng = 91.9010;
+                    break;
+                  case 'North':
+                    lat = 24.9260;
+                    lng = 91.8735;
+                    break;
+                  case 'West':
+                    lat = 24.9060;
+                    lng = 91.8540;
+                    break;
+                  case 'South Surma':
+                    lat = 24.8760;
+                    lng = 91.8670;
+                    break;
+                  case 'Outer Sylhet':
+                    lat = 24.8520;
+                    lng = 91.7850;
+                    break;
+                }
+
+                final formats = selectedSport == 'Badminton'
+                    ? const ['Singles', 'Doubles']
+                    : selectedSport == 'Cricket'
+                        ? const ['6v6', '8v8']
+                        : const ['5v5', '6v6'];
+
+                final surface = selectedSport == 'Badminton'
+                    ? 'BWF Tournament PVC Court'
+                    : selectedSport == 'Cricket'
+                        ? 'Box Cricket Astro Mat'
+                        : 'FIFA Grade 3G Astroturf';
+
+                final photos = selectedSport == 'Cricket'
+                    ? const [
+                        'assets/images/turfs/sylhet_box_cricket_night.jpg',
+                        'assets/images/turfs/local_box_cricket_match.jpg',
+                      ]
+                    : selectedSport == 'Badminton'
+                        ? const [
+                            'assets/images/turfs/sylhet_badminton_hall.jpg',
+                            'assets/images/turfs/category_badminton.jpg',
+                          ]
+                        : const [
+                            'assets/images/turfs/local_football_turf_match.jpg',
+                            'assets/images/turfs/sylhet_turf_premier_goal.jpg',
+                          ];
+
                 final turf = TurfModel(
                   id: id,
                   name: nameCtrl.text.trim(),
                   zone: selectedZone,
                   address: addressCtrl.text.trim(),
-                  latitude: 24.8965,
-                  longitude: 91.8780,
+                  latitude: lat,
+                  longitude: lng,
                   hours: '8:00 AM – 12:00 AM',
-                  phone: '+8801700000000',
-                  formats: const ['5v5'],
+                  phone: phoneCtrl.text.trim().isNotEmpty
+                      ? phoneCtrl.text.trim()
+                      : '+8801711000000',
+                  formats: formats,
                   sports: [selectedSport],
-                  features: const ['Floodlights', 'Parking'],
+                  features: const ['Floodlights', 'Free Parking', 'Washrooms'],
                   dayPrice: int.tryParse(dayPriceCtrl.text) ?? 1000,
                   nightPrice: int.tryParse(nightPriceCtrl.text) ?? 1400,
                   rating: 4.8,
                   reviewCount: 1,
-                  dimensions: '100 x 60 ft',
-                  turfSurface: '3G Artificial Grass',
-                  photoUrls: [
-                    selectedSport == 'Cricket'
-                        ? 'assets/images/turfs/sylhet_box_cricket_night.jpg'
-                        : selectedSport == 'Badminton'
-                            ? 'assets/images/turfs/sylhet_badminton_hall.jpg'
-                            : 'assets/images/turfs/local_football_turf_match.jpg',
-                  ],
+                  dimensions: selectedSport == 'Badminton'
+                      ? '44 x 20 ft (Per Court)'
+                      : '100 x 60 ft',
+                  turfSurface: surface,
+                  photoUrls: photos,
                 );
-                await FirestoreTurfRepository.saveTurf(turf);
+
+                // 1. Update local reactive state immediately + notify Players
+                ref.read(localAddedTurfsProvider.notifier).update(
+                      (prev) => [turf, ...prev],
+                    );
+                ref.read(localPlayerNotificationsProvider.notifier).update(
+                      (prev) => [
+                        {
+                          'id': turf.id,
+                          'turfId': turf.id,
+                          'turfName': turf.name,
+                          'zone': turf.zone,
+                          'sport': selectedSport,
+                          'dayPrice': turf.dayPrice,
+                          'nightPrice': turf.nightPrice,
+                          'address': turf.address,
+                        },
+                        ...prev,
+                      ],
+                    );
+                ref.read(adminSelectedTurfProvider.notifier).state = turf;
+
+                // 2. Close dialog immediately so UI never hangs
                 if (ctx.mounted) {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('${turf.name} saved to Firestore!')),
-                  );
                 }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('${turf.name} added & synced!'),
+                    backgroundColor: AppColors.primary,
+                  ),
+                );
+
+                // 3. Persist to Cloud Firestore with safe timeout
+                FirestoreTurfRepository.saveTurf(turf)
+                    .timeout(const Duration(seconds: 5))
+                    .catchError((_) {});
               },
               child: const Text('Save Ground'),
             ),

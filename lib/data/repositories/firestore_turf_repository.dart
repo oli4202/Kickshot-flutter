@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../../core/services/firebase_service.dart';
 import '../models/booking_model.dart';
+import '../models/matchmaking_model.dart';
 import '../models/turf_model.dart';
 import 'mock_turf_repository.dart';
 
@@ -20,17 +22,68 @@ class FirestoreTurfRepository {
   static CollectionReference<Map<String, dynamic>> get _slotLocksCol =>
       _db.collection('slot_locks');
 
+  static CollectionReference<Map<String, dynamic>> get _notificationsCol =>
+      _db.collection('notifications');
+
+  static CollectionReference<Map<String, dynamic>> get _playerNotificationsCol =>
+      _db.collection('player_notifications');
+
+  /// Streams new-ground announcements for Players on the Home screen.
+  static Stream<List<Map<String, dynamic>>> watchPlayerNotifications() {
+    if (!FirebaseService.isInitialized) {
+      return Stream.value([]);
+    }
+    return _playerNotificationsCol
+        .orderBy('createdAt', descending: true)
+        .limit(20)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => {'id': d.id, ...d.data()})
+            .toList())
+        .handleError((_) {});
+  }
+
+  /// Streams booking notifications for the Admin Dashboard.
+  static Stream<List<Map<String, dynamic>>> watchNotifications() {
+    if (!FirebaseService.isInitialized) {
+      return Stream.value([]);
+    }
+    return _notificationsCol
+        .orderBy('createdAt', descending: true)
+        .limit(20)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => {'id': d.id, ...d.data()})
+            .toList());
+  }
+
+  /// Marks all unread notifications as read.
+  static Future<void> markAllNotificationsRead() async {
+    if (!FirebaseService.isInitialized) return;
+    final unread = await _notificationsCol.where('isRead', isEqualTo: false).get();
+    final batch = _db.batch();
+    for (final doc in unread.docs) {
+      batch.update(doc.reference, {'isRead': true});
+    }
+    await batch.commit();
+  }
+
   /// Seeds the `turfs` collection with the 28 Sylhet venues if empty.
   static Future<void> seedTurfsIfEmpty() async {
     if (!FirebaseService.isInitialized) return;
-    final snap = await _turfsCol.limit(1).get();
-    if (snap.docs.isNotEmpty) return;
+    try {
+      final snap =
+          await _turfsCol.limit(1).get().timeout(const Duration(seconds: 5));
+      if (snap.docs.isNotEmpty) return;
 
-    final batch = _db.batch();
-    for (final turf in MockTurfRepository.sylhetVenues) {
-      batch.set(_turfsCol.doc(turf.id), _turfToMap(turf));
+      final batch = _db.batch();
+      for (final turf in MockTurfRepository.sylhetVenues) {
+        batch.set(_turfsCol.doc(turf.id), _turfToMap(turf));
+      }
+      await batch.commit().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('Firestore seed skipped (using local venue fallback): $e');
     }
-    await batch.commit();
   }
 
   /// Streams the total number of registered user accounts from Firestore.
@@ -38,7 +91,11 @@ class FirestoreTurfRepository {
     if (!FirebaseService.isInitialized) {
       return Stream.value(1);
     }
-    return _db.collection('users').snapshots().map((snap) => snap.docs.length);
+    return _db
+        .collection('users')
+        .snapshots()
+        .map((snap) => snap.docs.length)
+        .handleError((_) {});
   }
 
   /// Streams all turfs from Firestore.
@@ -49,19 +106,67 @@ class FirestoreTurfRepository {
     return _turfsCol.snapshots().map((snap) {
       if (snap.docs.isEmpty) return MockTurfRepository.sylhetVenues;
       return snap.docs.map((d) => _turfFromMap(d.id, d.data())).toList();
-    });
+    }).handleError((_) {});
   }
 
-  /// Admin CRUD: Add or update a ground in Firestore.
+  /// Admin CRUD: Add or update a ground in Firestore and broadcast a
+  /// player notification so players see the new venue immediately.
   static Future<void> saveTurf(TurfModel turf) async {
     if (!FirebaseService.isInitialized) return;
-    await _turfsCol.doc(turf.id).set(_turfToMap(turf), SetOptions(merge: true));
+    try {
+      final batch = _db.batch();
+      batch.set(_turfsCol.doc(turf.id), _turfToMap(turf), SetOptions(merge: true));
+      batch.set(
+        _playerNotificationsCol.doc(turf.id),
+        {
+          'id': turf.id,
+          'turfId': turf.id,
+          'turfName': turf.name,
+          'zone': turf.zone,
+          'sport': turf.sports.isNotEmpty ? turf.sports.first : 'Football',
+          'dayPrice': turf.dayPrice,
+          'nightPrice': turf.nightPrice,
+          'address': turf.address,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      await batch.commit().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('Firestore saveTurf failed: $e');
+    }
   }
 
   /// Admin CRUD: Delete a ground from Firestore.
   static Future<void> deleteTurf(String turfId) async {
     if (!FirebaseService.isInitialized) return;
-    await _turfsCol.doc(turfId).delete();
+    try {
+      await _turfsCol.doc(turfId).delete().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('Firestore deleteTurf failed: $e');
+    }
+  }
+
+  /// Saves a squad match to Firestore `squad_matches` collection.
+  static Future<void> saveSquadMatch(MatchmakingModel match) async {
+    if (!FirebaseService.isInitialized) return;
+    await _db.collection('squad_matches').doc(match.challengeId).set({
+      'challengeId': match.challengeId,
+      'hostCaptain': match.hostCaptain,
+      'hostTeam': match.hostTeam,
+      'turfName': match.turfName,
+      'turfLocation': match.turfLocation,
+      'date': Timestamp.fromDate(match.date),
+      'timeSlot': match.timeSlot,
+      'format': match.format,
+      'skillLevel': match.skillLevel,
+      'requestType': match.requestType,
+      'contactWhatsApp': match.contactWhatsApp,
+      'entryFeeShare': match.entryFeeShare,
+      'filledSpots': match.filledSpots,
+      'totalSpots': match.totalSpots,
+      'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   /// Streams bookings for a specific user from Firestore.
@@ -72,6 +177,7 @@ class FirestoreTurfRepository {
     return _bookingsCol
         .where('userId', isEqualTo: userId)
         .snapshots()
+        .handleError((_) {})
         .map((snap) {
       return snap.docs.map((d) {
         final m = d.data();
@@ -92,6 +198,7 @@ class FirestoreTurfRepository {
           playerCount: (m['playerCount'] as num?)?.toInt() ?? 10,
           splitPerPlayer: (m['splitPerPlayer'] as num?)?.toInt() ?? 0,
           qrData: (m['qrData'] as String?) ?? d.id,
+          playerName: (m['playerName'] as String?) ?? '',
           status: (m['status'] as String?) ?? 'confirmed',
           createdAt: (m['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
         );
@@ -149,8 +256,22 @@ class FirestoreTurfRepository {
         'playerCount': booking.playerCount,
         'splitPerPlayer': booking.splitPerPlayer,
         'qrData': booking.qrData,
+        'playerName': booking.playerName,
         'status': booking.status,
         'createdAt': Timestamp.fromDate(booking.createdAt),
+      });
+
+      final notifRef = _notificationsCol.doc(booking.bookingId);
+      tx.set(notifRef, {
+        'turfId': booking.turfId,
+        'turfName': booking.turfName,
+        'timeSlot': booking.timeSlot,
+        'dateKey': dateKey,
+        'amount': booking.advancePaid,
+        'totalCost': booking.totalCost,
+        'paymentMethod': booking.paymentMethod,
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
       });
     });
   }

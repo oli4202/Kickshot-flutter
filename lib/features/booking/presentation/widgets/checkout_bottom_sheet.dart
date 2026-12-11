@@ -7,6 +7,8 @@ import '../../../../data/models/booking_model.dart';
 import '../../../../data/models/slot_model.dart';
 import '../../../../data/models/turf_model.dart';
 import '../../../../widgets/turf_pitch_visual.dart';
+import '../../../../widgets/turf_image_view.dart';
+import '../../../auth/providers/auth_state_provider.dart';
 import '../../../my_bookings/providers/my_bookings_providers.dart';
 import '../../providers/booking_providers.dart';
 
@@ -27,8 +29,16 @@ class CheckoutBottomSheet extends ConsumerStatefulWidget {
 }
 
 class _CheckoutBottomSheetState extends ConsumerState<CheckoutBottomSheet> {
-  final _nameController = TextEditingController(text: 'Tanvir Ahmed');
-  final _phoneController = TextEditingController(text: '+880 1712-345678');
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(authStateProvider).user;
+    _nameController.text = user?.name ?? 'Guest Player';
+    _phoneController.text = user?.phone ?? '+880 1700 000000';
+  }
   bool _isAdvancePayment = true; // true = 30% Advance, false = 100% Full
   int _playerCount = 10; // 10 to 16
   String _paymentMethod = 'bKash';
@@ -110,23 +120,12 @@ class _CheckoutBottomSheetState extends ConsumerState<CheckoutBottomSheet> {
               ),
               child: Row(
                 children: [
-                  ClipRRect(
+                  TurfImageView(
+                    path: widget.turf.photoUrls.first,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      widget.turf.photoUrls.first,
-                      width: 56,
-                      height: 56,
-                      fit: BoxFit.cover,
-                      errorBuilder: (ctx, _, __) => const SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: TurfPitchVisual(
-                          height: 56,
-                          compact: true,
-                          showGoal: false,
-                        ),
-                      ),
-                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -347,14 +346,16 @@ class _CheckoutBottomSheetState extends ConsumerState<CheckoutBottomSheet> {
                             final newBookingId =
                                 'ST-${(10000 + (DateTime.now().millisecondsSinceEpoch % 90000))}';
 
+                            final enteredName = _nameController.text.trim().isNotEmpty
+                                ? _nameController.text.trim()
+                                : (ref.read(authStateProvider).user?.name ?? 'Guest Player');
+
                             // 1. Lock slot in reactive state
                             ref.read(turfSlotsProvider.notifier).bookSlot(
                                   widget.turf.id,
                                   widget.date,
                                   widget.slot,
-                                  _nameController.text.trim().isNotEmpty
-                                      ? _nameController.text.trim()
-                                      : 'Tanvir Ahmed',
+                                  enteredName,
                                 );
 
                             // 2. Add pass to My Bookings
@@ -375,11 +376,13 @@ class _CheckoutBottomSheetState extends ConsumerState<CheckoutBottomSheet> {
                               playerCount: _playerCount,
                               splitPerPlayer: splitPerPlayer,
                               qrData: 'KICKSHOT-PASS-$newBookingId-${widget.turf.id.toUpperCase()}',
+                              playerName: enteredName,
                               status: 'confirmed',
                               createdAt: DateTime.now(),
                             );
 
-                            ref.read(myBookingsProvider.notifier).addBooking(newBooking);
+                            final uid = ref.read(authStateProvider).user?.id ?? 'guest_user';
+                            ref.read(myBookingsProvider.notifier).addBooking(newBooking, userId: uid);
 
                             await Future.delayed(const Duration(milliseconds: 500));
                             if (!mounted) return;

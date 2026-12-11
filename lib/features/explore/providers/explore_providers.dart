@@ -37,13 +37,58 @@ final favoritesProvider =
   return FavoritesNotifier();
 });
 
+final localAddedTurfsProvider = StateProvider<List<TurfModel>>((ref) => []);
+
+final localPlayerNotificationsProvider =
+    StateProvider<List<Map<String, dynamic>>>((ref) => []);
+
+final readPlayerNotificationIdsProvider =
+    StateProvider<Set<String>>((ref) => {});
+
+final playerNotificationsStreamProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
+  return FirestoreTurfRepository.watchPlayerNotifications();
+});
+
+final allPlayerNotificationsProvider =
+    Provider<List<Map<String, dynamic>>>((ref) {
+  final localList = ref.watch(localPlayerNotificationsProvider);
+  final firestoreList =
+      ref.watch(playerNotificationsStreamProvider).valueOrNull ?? [];
+  final seen = <String>{};
+  final merged = <Map<String, dynamic>>[];
+
+  for (final item in localList) {
+    final id = (item['id'] ?? item['turfId'] ?? '').toString();
+    if (id.isNotEmpty && seen.add(id)) merged.add(item);
+  }
+  for (final item in firestoreList) {
+    final id = (item['id'] ?? item['turfId'] ?? '').toString();
+    if (id.isNotEmpty && seen.add(id)) merged.add(item);
+  }
+  return merged;
+});
+
 final turfsStreamProvider = StreamProvider<List<TurfModel>>((ref) {
   return FirestoreTurfRepository.watchTurfs();
 });
 
 final allTurfsProvider = Provider<List<TurfModel>>((ref) {
-  final asyncTurfs = ref.watch(turfsStreamProvider);
-  return asyncTurfs.valueOrNull ?? MockTurfRepository.sylhetVenues;
+  final localAdded = ref.watch(localAddedTurfsProvider);
+  final firestoreTurfs = ref.watch(turfsStreamProvider).valueOrNull ?? [];
+  final seenIds = <String>{};
+  final merged = <TurfModel>[];
+
+  for (final t in localAdded) {
+    if (seenIds.add(t.id)) merged.add(t);
+  }
+  for (final t in firestoreTurfs) {
+    if (seenIds.add(t.id)) merged.add(t);
+  }
+  for (final t in MockTurfRepository.sylhetVenues) {
+    if (seenIds.add(t.id)) merged.add(t);
+  }
+  return merged;
 });
 
 final filteredTurfsProvider = Provider<List<TurfModel>>((ref) {

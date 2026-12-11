@@ -7,6 +7,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/repositories/mock_turf_repository.dart';
 import '../../../widgets/turf_pitch_visual.dart';
+import '../../../widgets/turf_image_view.dart';
+import '../../explore/providers/explore_providers.dart';
 import '../providers/my_bookings_providers.dart';
 
 class MyBookingsScreen extends ConsumerStatefulWidget {
@@ -98,7 +100,15 @@ See you on the pitch! 🥅🔥''';
 
   @override
   Widget build(BuildContext context) {
-    final bookings = ref.watch(myBookingsProvider);
+    final localBookings = ref.watch(myBookingsProvider);
+    final firestoreBookings = ref.watch(userBookingsStreamProvider).valueOrNull ?? [];
+    final seenIds = <String>{};
+    final bookings = <BookingModel>[
+      for (final b in firestoreBookings)
+        if (seenIds.add(b.bookingId)) b,
+      for (final b in localBookings)
+        if (seenIds.add(b.bookingId)) b,
+    ];
     final upcomingList = bookings.where((b) => b.isUpcoming).toList();
     final pastList = bookings.where((b) => !b.isUpcoming).toList();
 
@@ -232,9 +242,10 @@ See you on the pitch! 🥅🔥''';
       statusLabel = 'Cancelled';
     }
 
-    final turf = MockTurfRepository.sylhetVenues.firstWhere(
+    final allTurfs = ref.watch(allTurfsProvider);
+    final turf = allTurfs.firstWhere(
       (t) => t.id == booking.turfId,
-      orElse: () => MockTurfRepository.sylhetVenues.first,
+      orElse: () => allTurfs.first,
     );
 
     return Container(
@@ -258,23 +269,12 @@ See you on the pitch! 🥅🔥''';
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
+                TurfImageView(
+                  path: turf.photoUrls.first,
+                  width: 60,
+                  height: 60,
+                  fit: BoxFit.cover,
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    turf.photoUrls.first,
-                    width: 60,
-                    height: 60,
-                    fit: BoxFit.cover,
-                    errorBuilder: (ctx, _, __) => const SizedBox(
-                      width: 60,
-                      height: 60,
-                      child: TurfPitchVisual(
-                        height: 60,
-                        compact: true,
-                        showGoal: true,
-                      ),
-                    ),
-                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
@@ -290,9 +291,18 @@ class TurfDetailScreen extends ConsumerWidget {
                               color: Colors.blueAccent,
                               onTap: () async {
                                 final uri = Uri.parse(
-                                    'https://www.google.com/maps/search/?api=1&query=${turf.latitude},${turf.longitude}');
-                                if (await canLaunchUrl(uri)) await launchUrl(uri);
+                                    'https://www.google.com/maps/dir/?api=1&destination=${turf.latitude},${turf.longitude}&travelmode=driving');
+                                if (await canLaunchUrl(uri)) {
+                                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                }
                               },
+                            ),
+                            Container(width: 1, height: 32, color: AppColors.borderLight),
+                            _buildActionItem(
+                              icon: Icons.map_rounded,
+                              label: 'Turf Map',
+                              color: AppColors.primary,
+                              onTap: () => context.go('/map'),
                             ),
                           ],
                         ),
@@ -322,27 +332,24 @@ class TurfDetailScreen extends ConsumerWidget {
                         height: 115,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          itemCount: turf.photoUrls.length + 1,
+                          itemCount: turf.photoUrls.length,
                           separatorBuilder: (_, __) => const SizedBox(width: 10),
                           itemBuilder: (context, index) {
-                            if (index == turf.photoUrls.length) {
-                              return ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: SizedBox(
-                                  width: 150,
-                                  height: 115,
-                                  child: TurfPitchVisual(height: 115, compact: true, showGoal: true),
-                                ),
-                              );
-                            }
                             final url = turf.photoUrls[index];
-                            return TurfImageView(
-                              path: url,
-                              width: 150,
-                              height: 115,
-                              borderRadius: BorderRadius.circular(14),
-                              fit: BoxFit.cover,
-                              showGoal: true,
+                            return GestureDetector(
+                              onTap: () => _openGalleryViewer(
+                                context,
+                                turf.photoUrls,
+                                index,
+                              ),
+                              child: TurfImageView(
+                                path: url,
+                                width: 150,
+                                height: 115,
+                                borderRadius: BorderRadius.circular(14),
+                                fit: BoxFit.cover,
+                                showGoal: true,
+                              ),
                             );
                           },
                         ),
@@ -797,4 +804,65 @@ class _AmenityTile extends StatelessWidget {
       ),
     );
   }
+}
+
+void _openGalleryViewer(
+    BuildContext context,
+    List<String> photos,
+    int initialIndex,
+  ) {
+    final controller = PageController(initialPage: initialIndex);
+    int currentIndex = initialIndex;
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => Stack(
+          children: [
+            PageView.builder(
+              controller: controller,
+              itemCount: photos.length,
+              onPageChanged: (idx) => setState(() => currentIndex = idx),
+              itemBuilder: (_, idx) => Center(
+                child: InteractiveViewer(
+                  child: TurfImageView(
+                    path: photos[idx],
+                    width: double.infinity,
+                    height: 360,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 44,
+              left: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${currentIndex + 1} / ${photos.length}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 38,
+              right: 16,
+              child: IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
 }

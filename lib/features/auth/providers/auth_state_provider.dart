@@ -114,12 +114,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
         );
         final uid = cred.user!.uid;
 
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .get();
-
-        final data = doc.data();
+        Map<String, dynamic>? data;
+        try {
+          final doc = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .get()
+              .timeout(const Duration(seconds: 5));
+          data = doc.data();
+        } catch (_) {
+          data = null;
+        }
         final storedRole = data?['role'] == 'turfOwner'
             ? AppRole.turfOwner
             : AppRole.player;
@@ -240,15 +245,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
           primarySport: primarySport,
         );
 
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'name': user.name,
-          'phone': user.phone,
-          'email': user.email,
-          'role': role == AppRole.turfOwner ? 'turfOwner' : 'player',
-          'sylhetZone': user.sylhetZone,
-          'primarySport': user.primarySport,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        try {
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .set({
+            'name': user.name,
+            'phone': user.phone,
+            'email': user.email,
+            'role': role == AppRole.turfOwner ? 'turfOwner' : 'player',
+            'sylhetZone': user.sylhetZone,
+            'primarySport': user.primarySport,
+            'createdAt': FieldValue.serverTimestamp(),
+          }).timeout(const Duration(seconds: 5));
+        } catch (_) {
+          // Continue even if Firestore write times out (e.g. offline/rules)
+        }
 
         _ref.read(userRoleProvider.notifier).state = role;
         state = AuthState(

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/repositories/firestore_turf_repository.dart';
+import '../../auth/providers/auth_state_provider.dart';
 
 class MyBookingsNotifier extends StateNotifier<List<BookingModel>> {
   MyBookingsNotifier()
@@ -80,6 +81,7 @@ class MyBookingsNotifier extends StateNotifier<List<BookingModel>> {
           playerCount: b.playerCount,
           splitPerPlayer: b.splitPerPlayer,
           qrData: b.qrData,
+          playerName: b.playerName,
           status: 'cancelled',
           createdAt: b.createdAt,
         );
@@ -100,6 +102,12 @@ class MyBookingsNotifier extends StateNotifier<List<BookingModel>> {
     }
   }
 }
+
+final userBookingsStreamProvider = StreamProvider<List<BookingModel>>((ref) {
+  final user = ref.watch(authStateProvider).user;
+  if (user == null) return const Stream.empty();
+  return FirestoreTurfRepository.watchUserBookings(user.id);
+});
 
 final myBookingsProvider =
     StateNotifierProvider<MyBookingsNotifier, List<BookingModel>>((ref) {
